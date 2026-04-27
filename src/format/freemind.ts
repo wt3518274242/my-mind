@@ -38,7 +38,17 @@ function extractNotesContent(richcontentElm: Element): string | null {
 		return null;
 	}
 
-	var htmlBodyMatch = allContent.match(/<body[^>]*>([\s\S]*)<\/body>/i);
+	try {
+		var htmlParser = new DOMParser();
+		var htmlDoc = htmlParser.parseFromString(allContent, "text/html");
+		var htmlBody = htmlDoc.querySelector("body");
+		if (htmlBody && htmlBody.innerHTML && htmlBody.innerHTML.trim()) {
+			return htmlBody.innerHTML.trim();
+		}
+	} catch (e) {
+	}
+
+	var htmlBodyMatch = allContent.match(/<body[^>]*>([\s\S]*?)(?:<\/body>|$)/i);
 	if (htmlBodyMatch && htmlBodyMatch[1]) {
 		var bodyContent = htmlBodyMatch[1].trim();
 		if (bodyContent) {
@@ -46,12 +56,9 @@ function extractNotesContent(richcontentElm: Element): string | null {
 		}
 	}
 
-	var plainTextMatch = allContent.match(/>([\s\S]*)</);
-	if (plainTextMatch && plainTextMatch[1]) {
-		var betweenTags = plainTextMatch[1].trim();
-		if (betweenTags) {
-			return betweenTags;
-		}
+	var hasHtmlTags = /<[a-z][^>]*>/i.test(allContent);
+	if (!hasHtmlTags) {
+		return allContent;
 	}
 
 	return allContent;
