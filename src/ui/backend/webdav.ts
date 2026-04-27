@@ -6,13 +6,17 @@ import { repo as formatRepo } from "../../format/format.js";
 
 function normalizePath(base: string, filename?: string): string {
 	let url = base.trim();
+
+	url = url.replace(/([^:/])\/+/g, "$1/");
+
 	if (filename) {
 		if (url && !url.endsWith("/")) {
 			url += "/";
 		}
 		url += filename;
 	}
-	return url.replace(/([^:/])\/+/g, "$1/");
+
+	return url;
 }
 
 function getParentPath(url: string): string {
@@ -20,14 +24,39 @@ function getParentPath(url: string): string {
 	if (!trimmed || trimmed.indexOf("/") === -1) {
 		return trimmed;
 	}
-	let lastIndex = trimmed.lastIndexOf("/");
+
+	let queryIndex = trimmed.indexOf("?");
+	let hashIndex = trimmed.indexOf("#");
+	let endIndex = trimmed.length;
+	if (queryIndex !== -1) { endIndex = Math.min(endIndex, queryIndex); }
+	if (hashIndex !== -1) { endIndex = Math.min(endIndex, hashIndex); }
+	let pathPart = trimmed.substring(0, endIndex);
+
+	let lastIndex = pathPart.lastIndexOf("/");
 	if (lastIndex === -1) {
 		return trimmed;
 	}
 	if (lastIndex === 0) {
 		return "/";
 	}
-	let parent = trimmed.substring(0, lastIndex);
+
+	let protocolMatch = pathPart.match(/^([a-z][a-z0-9+.-]*:\/\/)/);
+	let protocol = protocolMatch ? protocolMatch[1] : "";
+	let afterProtocol = pathPart.substring(protocol.length);
+
+	let afterLastSlash = afterProtocol.substring(lastIndex - protocol.length + 1);
+	if (afterLastSlash === "") {
+		let secondLastIndex = afterProtocol.lastIndexOf("/", lastIndex - protocol.length - 1);
+		if (secondLastIndex === -1) {
+			return protocol + afterProtocol.substring(0, lastIndex - protocol.length);
+		}
+		if (secondLastIndex === 0 && !protocol) {
+			return "/";
+		}
+		return protocol + afterProtocol.substring(0, secondLastIndex);
+	}
+
+	let parent = pathPart.substring(0, lastIndex);
 	return parent;
 }
 
@@ -65,6 +94,8 @@ export default class WebDAVUI extends BackendUI<WebDAV> {
 		if (!url.match(/\.mymind$/)) {
 			let filename = `${map.name}.${formatRepo.get("native")!.extension}`;
 			url = normalizePath(url, filename);
+		} else {
+			url = normalizePath(url);
 		}
 
 		this.current = url;
@@ -80,6 +111,7 @@ export default class WebDAVUI extends BackendUI<WebDAV> {
 	}
 
 	async load(url = this.url.value) {
+		url = normalizePath(url);
 		this.current = url;
 		app.setThrobber(true);
 

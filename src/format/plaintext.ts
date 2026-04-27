@@ -46,8 +46,18 @@ function serializeItem(item: JsonifiedItem, depth=0): string {
 		return serializeItem(child, depth+1);
 	});
 
+	var text = item.text;
+	text = text.replace(/<br\s*\/?>/gi, " ");
+	text = text.replace(/<div\b[^>]*>/gi, " ");
+	text = text.replace(/<\/div>/gi, "");
+	text = text.replace(/<p\b[^>]*>/gi, " ");
+	text = text.replace(/<\/p>/gi, "");
+	text = text.replace(/\r\n|\r|\n/g, " ");
+	text = text.replace(/\s+/g, " ");
+	text = text.trim();
+
 	var prefix = new Array(depth+1).join("\t");
-	lines.unshift(prefix + item.text.replace(/\r\n|\r|\n/g, ""));
+	lines.unshift(prefix + text);
 
 	return lines.join("\n") + (depth ? "" : "\n");
 }

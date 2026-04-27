@@ -86,8 +86,11 @@ export function restore() {
 				repo.get("gdrive")!.setState(state);
 			} else {
 				history.replaceState(null, "", ".");
+				app.setThrobber(false);
 			}
-		} catch (e) { }
+		} catch (e) {
+			app.setThrobber(false);
+		}
 		return;
 	}
 
