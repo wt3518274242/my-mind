@@ -3,6 +3,61 @@ import { Jsonified as JsonifiedMap } from "../map.js";
 import { Jsonified as JsonifiedItem, Side } from "../item.js";
 
 
+function extractNotesContent(richcontentElm: Element): string | null {
+	var body = richcontentElm.querySelector("body");
+	if (body) {
+		if (body.innerHTML) {
+			var trimmed = body.innerHTML.trim();
+			if (trimmed) {
+				return trimmed;
+			}
+		}
+		var serializer = new XMLSerializer();
+		var notesContent = "";
+		for (var j = 0; j < body.childNodes.length; j++) {
+			notesContent += serializer.serializeToString(body.childNodes[j]);
+		}
+		if (notesContent.trim()) {
+			return notesContent.trim();
+		}
+	}
+
+	var allContent = "";
+	for (var i = 0; i < richcontentElm.childNodes.length; i++) {
+		var child = richcontentElm.childNodes[i];
+		if (child.nodeType === Node.CDATA_SECTION_NODE || child.nodeType === Node.TEXT_NODE) {
+			allContent += child.textContent || "";
+		} else if (child.nodeType === Node.ELEMENT_NODE) {
+			var elemSerializer = new XMLSerializer();
+			allContent += elemSerializer.serializeToString(child);
+		}
+	}
+
+	allContent = allContent.trim();
+	if (!allContent) {
+		return null;
+	}
+
+	var htmlBodyMatch = allContent.match(/<body[^>]*>([\s\S]*)<\/body>/i);
+	if (htmlBodyMatch && htmlBodyMatch[1]) {
+		var bodyContent = htmlBodyMatch[1].trim();
+		if (bodyContent) {
+			return bodyContent;
+		}
+	}
+
+	var plainTextMatch = allContent.match(/>([\s\S]*)</);
+	if (plainTextMatch && plainTextMatch[1]) {
+		var betweenTags = plainTextMatch[1].trim();
+		if (betweenTags) {
+			return betweenTags;
+		}
+	}
+
+	return allContent;
+}
+
+
 export default class Native extends Format {
 	extension = "mm";
 	mime = "application/x-freemind";
@@ -108,20 +163,9 @@ export default class Native extends Format {
 			switch (child.nodeName.toLowerCase()) {
 				case "richcontent":
 					if (child.getAttribute("TYPE") == "NOTE") {
-						var body = child.querySelector("body");
-						if (body) {
-							if (body.innerHTML) {
-								json.notes = body.innerHTML.trim();
-							} else {
-								var serializer = new XMLSerializer();
-								var notesContent = "";
-								for (var j = 0; j < body.childNodes.length; j++) {
-									notesContent += serializer.serializeToString(body.childNodes[j]);
-								}
-								if (notesContent.trim()) {
-									json.notes = notesContent.trim();
-								}
-							}
+						var notesContent = extractNotesContent(child);
+						if (notesContent) {
+							json.notes = notesContent;
 						}
 					}
 				break;
